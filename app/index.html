@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; connect-src 'self' https://www.googleapis.com https://openidconnect.googleapis.com https://oauth2.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#faf9f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salvei">
+<title>Salvei</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="authbar" id="authBar" hidden>
+    <span id="authMsg">Para sincronizar, entre de novo com o Google.</span>
+    <button id="reauthBtn">Entrar</button>
+  </div>
+
+  <!-- primeira vez: ID do cliente Google -->
+  <section class="screen center" id="scrSetup" hidden>
+    <img src="icons/marca-256.png" class="logo big" alt="">
+    <h1>Salvei</h1>
+    <p>Cole o <b>ID do cliente Google</b>, o mesmo que está na extensão (Salvar, Drive e backup › Sincronizar com Google).</p>
+    <input id="clientInput" placeholder="123456-abc.apps.googleusercontent.com" spellcheck="false" autocomplete="off">
+    <button class="btn primary wide" id="clientOk">Continuar</button>
+    <details class="steps">
+      <summary>O que mais configurar no Google Cloud</summary>
+      <p>No mesmo cliente (Google Cloud › Clientes), adicione:</p>
+      <p><b>Origens JavaScript autorizadas:</b><br><code id="originHint"></code></p>
+      <p><b>URIs de redirecionamento autorizados:</b><br><code id="redirectHint"></code></p>
+    </details>
+  </section>
+
+  <!-- entrar -->
+  <section class="screen center" id="scrLogin" hidden>
+    <img src="icons/marca-256.png" class="logo big" alt="">
+    <h1>Salvei</h1>
+    <p>Salve. Anote. Organize. Estude.<br>Seus cadernos, para ler e editar no celular.</p>
+    <button class="btn google wide" id="loginBtn"><svg viewBox="0 0 48 48"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.8-2.1 5.1-4.4 6.7v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.2z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z"/><path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.8-.7-4.3s.3-3 .7-4.3V14H4.5C3 17 2 20.4 2 24s1 7 2.5 10l7.3-5.7z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.2 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg>Entrar com Google</button>
+    <p class="err" id="loginErr"></p>
+    <p class="small">Use a mesma conta Google da extensão. Os cadernos ficam no seu próprio Google Drive.</p>
+    <button class="link small" id="changeClient">Trocar o ID do cliente</button>
+  </section>
+
+  <!-- lista de cadernos -->
+  <section class="screen" id="scrList" hidden>
+    <header class="top">
+      <img src="icons/marca-64.png" class="logo" alt="">
+      <h1 class="grow">Salvei</h1>
+      <button class="icon" id="syncBtn" title="Sincronizar agora"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18.5 2v3.8h-3.8M5.5 22v-3.8h3.8"/></svg></button>
+      <button class="icon" id="menuBtn" title="Mais"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button>
+    </header>
+    <div class="searchwrap"><input id="search" type="search" placeholder="Buscar nos cadernos…" autocomplete="off"></div>
+    <p class="status" id="syncStatus"></p>
+    <ul class="nb-list" id="nbList"></ul>
+    <p class="empty" id="emptyList" hidden></p>
+    <button class="fab" id="newBtn" title="Novo caderno"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </section>
+
+  <!-- leitura / edição -->
+  <section class="screen" id="scrRead" hidden>
+    <header class="top">
+      <button class="icon" id="backBtn" title="Voltar"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="dot" id="nbDot"></span>
+      <h1 class="grow ellipsis" id="nbTitle"></h1>
+      <button class="icon" id="fontBtn" title="Letra e tema"><b class="aa">Aa</b></button>
+      <button class="pill" id="editBtn" title="Editar"><svg viewBox="0 0 24 24" class="ic-edit"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><svg viewBox="0 0 24 24" class="ic-done"><path d="M20 6L9 17l-5-5"/></svg><span class="lbl">Editar</span></button>
+      <button class="icon" id="nbMenuBtn" title="Mais"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button>
+    </header>
+    <article class="doc" id="doc"></article>
+    <div class="editbar" id="editbar" hidden>
+      <button data-cmd="undo" title="Desfazer"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button data-cmd="bold" title="Negrito"><b>N</b></button>
+      <button data-cmd="italic" title="Itálico"><i>I</i></button>
+      <button data-cmd="underline" title="Sublinhado"><u>S</u></button>
+      <button data-cmd="hilite" title="Marca-texto"><span class="mk">ab</span></button>
+      <button data-cmd="h2" title="Título"><b>T</b></button>
+      <button data-cmd="ul" title="Lista"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></button>
+      <button data-cmd="note" title="Nota amarela"><span class="notefill"></span></button>
+    </div>
+  </section>
+
+  <!-- menus (de baixo para cima) -->
+  <div class="sheet-back" id="sheetBack" hidden></div>
+  <div class="sheet" id="sheet" hidden></div>
+
+  <!-- perguntas (nome do caderno etc.) -->
+  <dialog class="dlg" id="askDlg">
+    <form method="dialog">
+      <h2 id="askTitle"></h2>
+      <input id="askInput" maxlength="60" autocomplete="off">
+      <div class="row"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn primary" value="ok" id="askOk">OK</button></div>
+    </form>
+  </dialog>
+
+  <!-- salvar o que veio do "Compartilhar" -->
+  <dialog class="dlg share" id="shareDlg">
+    <h2>Salvar no caderno</h2>
+    <label for="shareQuote">Trecho <span class="src" id="shareSrc"></span></label>
+    <textarea id="shareQuote" rows="5"></textarea>
+    <label for="shareNote">Comentário</label>
+    <textarea id="shareNote" rows="3" placeholder="Escreva sua anotação…"></textarea>
+    <label for="shareNb">Caderno</label>
+    <select id="shareNb"></select>
+    <div class="row"><button class="btn" id="shareCancel">Cancelar</button><button class="btn primary" id="shareSave">Salvar</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="sanitize.js"></script>
+  <script src="render.js"></script>
+  <script src="store.js"></script>
+  <script src="drive.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
