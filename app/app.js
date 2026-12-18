@@ -342,8 +342,8 @@ if (window.visualViewport) {
 // ---------------- plano (limite de cadernos grátis) ----------------
 // O app não vende nada: só respeita o limite e a compra feita na extensão (ligada à conta Google).
 function getPlano() {
-  try { return { limite: 5, ilimitado: false, ...(JSON.parse(localStorage.getItem('cad_plano')) || {}) }; }
-  catch (_) { return { limite: 5, ilimitado: false }; }
+  try { return { cobranca: true, limite: 5, ilimitado: false, ...(JSON.parse(localStorage.getItem('cad_plano')) || {}) }; }
+  catch (_) { return { cobranca: true, limite: 5, ilimitado: false }; }
 }
 async function refreshPlano() {
   const api = String((window.CADERNOS_CONFIG || {}).planoApi || '').replace(/\/$/, '');
@@ -354,7 +354,7 @@ async function refreshPlano() {
     const r = await fetch(api + (token ? '/status' : '/config'), { headers: token ? { Authorization: 'Bearer ' + token } : {}, cache: 'no-store' });
     if (!r.ok) return;
     const d = await r.json();
-    const novo = { ...atual, limite: d.limite };
+    const novo = { ...atual, cobranca: d.cobranca !== false, limite: d.limite };
     if (token) {
       if (d.ilimitado) { novo.ilimitado = true; novo.liberadoPor = d.email; }
       else if (atual.liberadoPor && atual.liberadoPor !== d.email) novo.ilimitado = true;
@@ -365,7 +365,7 @@ async function refreshPlano() {
 }
 function podeCriar() {
   const p = getPlano();
-  if (p.ilimitado || list.length < p.limite) return true;
+  if (!p.cobranca || p.ilimitado || list.length < p.limite) return true;
   toast(`Você está usando os ${p.limite} cadernos da versão grátis. Se já desbloqueou os ilimitados, entre com a mesma conta Google.`, 6000);
   return false;
 }
