@@ -339,6 +339,37 @@ if (window.visualViewport) {
   vv.addEventListener('scroll', fix);
 }
 
+// ---------------- plano (limite de cadernos grátis) ----------------
+// O app não vende nada: só respeita o limite e a compra feita na extensão (ligada à conta Google).
+function getPlano() {
+  try { return { limite: 5, ilimitado: false, ...(JSON.parse(localStorage.getItem('cad_plano')) || {}) }; }
+  catch (_) { return { limite: 5, ilimitado: false }; }
+}
+async function refreshPlano() {
+  const api = String((window.CADERNOS_CONFIG || {}).planoApi || '').replace(/\/$/, '');
+  if (!api || !navigator.onLine) return;
+  const atual = getPlano();
+  try {
+    const token = CadDrive.accessToken();
+    const r = await fetch(api + (token ? '/status' : '/config'), { headers: token ? { Authorization: 'Bearer ' + token } : {}, cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    const novo = { ...atual, limite: d.limite };
+    if (token) {
+      if (d.ilimitado) { novo.ilimitado = true; novo.liberadoPor = d.email; }
+      else if (atual.liberadoPor && atual.liberadoPor !== d.email) novo.ilimitado = true;
+      else { novo.ilimitado = false; novo.liberadoPor = null; }
+    }
+    localStorage.setItem('cad_plano', JSON.stringify(novo));
+  } catch (_) { /* sem conexão: fica o último plano conhecido */ }
+}
+function podeCriar() {
+  const p = getPlano();
+  if (p.ilimitado || list.length < p.limite) return true;
+  toast(`Você está usando os ${p.limite} cadernos da versão grátis. Se já desbloqueou os ilimitados, entre com a mesma conta Google.`, 6000);
+  return false;
+}
+
 // ---------------- novo / renomear / cor / excluir ----------------
 async function createNotebook(name) {
   const now = Date.now();
@@ -349,6 +380,7 @@ async function createNotebook(name) {
   return rec;
 }
 $('#newBtn').addEventListener('click', async () => {
+  if (!podeCriar()) return;
   const name = await ask('Novo caderno', '');
   if (!name) return;
   const rec = await createNotebook(name);
@@ -451,6 +483,7 @@ async function syncNow({ quiet } = {}) {
   try {
     const changed = await p;
     syncError = '';
+    refreshPlano();
     await afterSync(changed);
   } catch (e) {
     syncError = e.needsAuth ? '' : (e.message || String(e));
@@ -551,6 +584,7 @@ $('#shareSave').addEventListener('click', async () => {
   if (!quote && !note) { toast('Escreva um trecho ou um comentário.'); return; }
   let id = $('#shareNb').value;
   if (id === '__new') {
+    if (!podeCriar()) return;
     const name = await ask('Novo caderno', '');
     if (!name) return;
     id = (await createNotebook(name)).id;
@@ -619,6 +653,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
   if (ret.openId) await openNotebook(ret.openId, { scroll: ret.scroll || 0 });
   if (back && back.error) toast(back.error, 5000);
   await processShare();
+  refreshPlano();
   if (CadDrive.hasToken()) {
     if (!CadDrive.email()) CadDrive.fetchEmail();
     await syncNow({ quiet: true });

@@ -1,5 +1,5 @@
 // Guarda os arquivos do app no aparelho: abre mesmo sem internet. Os cadernos ficam no IndexedDB.
-const VERSION = 'salvei-app-3';
+const VERSION = 'salvei-app-4';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'drive.js', 'store.js', 'sanitize.js', 'render.js', 'config.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/marca-64.png', 'icons/marca-256.png'];
 

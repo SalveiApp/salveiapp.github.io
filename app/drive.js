@@ -275,6 +275,8 @@ var CadDrive = (() => {
     }
   }
 
-  return { clientId, setClientId, redirectUri, hasToken, email, everSignedIn, signIn, handleRedirect, fetchEmail, signOut, sync, uid, conflictName,
+  const accessToken = () => (hasToken() ? auth().token : null);
+
+  return { clientId, setClientId, redirectUri, hasToken, accessToken, email, everSignedIn, signIn, handleRedirect, fetchEmail, signOut, sync, uid, conflictName,
     isRunning: () => !!running };
 })();
