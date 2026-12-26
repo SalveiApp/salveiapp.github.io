@@ -46,15 +46,15 @@ var CadDrive = (() => {
     const expected = sessionStorage.getItem('cad_state');
     sessionStorage.removeItem('cad_state');
     history.replaceState(null, '', location.pathname + (returnTo.search || ''));
-    if (!expected || h.get('state') !== expected) return { ok: false, error: 'Resposta de login inesperada. Tente de novo.', returnTo };
+    if (!expected || h.get('state') !== expected) return { ok: false, error: t('app_login_inesperado'), returnTo };
     if (h.get('error')) {
       const e = h.get('error');
       const silentFail = /interaction_required|login_required|consent_required|account_selection_required/.test(e);
-      return { ok: false, silentFail, error: silentFail ? '' : (e === 'access_denied' ? 'O acesso não foi autorizado.' : 'Não foi possível entrar: ' + e), returnTo };
+      return { ok: false, silentFail, error: silentFail ? '' : (e === 'access_denied' ? t('app_acesso_negado') : t('js_erro_entrar', e)), returnTo };
     }
     const scope = h.get('scope') || '';
     if (!/drive\.appdata/.test(scope)) {
-      return { ok: false, error: 'Faltou marcar a permissão do Google Drive. Entre de novo e deixe todas as permissões marcadas.', returnTo };
+      return { ok: false, error: t('app_faltou_permissao'), returnTo };
     }
     const a = auth();
     a.token = h.get('access_token');
@@ -79,7 +79,7 @@ var CadDrive = (() => {
     localStorage.removeItem('cad_auth');
   }
 
-  class AuthError extends Error { constructor() { super('É preciso entrar de novo com o Google'); this.needsAuth = true; } }
+  class AuthError extends Error { constructor() { super(t('app_entrar_de_novo')); this.needsAuth = true; } }
 
   async function api(url, init = {}) {
     const a = auth();
@@ -89,7 +89,7 @@ var CadDrive = (() => {
     return res;
   }
   async function apiError(res) {
-    let msg = 'Erro do Google Drive (' + res.status + ')';
+    let msg = t('app_erro_drive', res.status);
     try { const j = await res.json(); if (j.error && j.error.message) msg += ': ' + j.error.message; } catch (_) {}
     return new Error(msg);
   }
@@ -127,7 +127,7 @@ var CadDrive = (() => {
     const res = await api(`${API}/files/${encodeURIComponent(fileId)}?alt=media`);
     if (!res.ok) throw await apiError(res);
     const data = await res.json();
-    if (!data || data.format !== 'cadernos-sync') throw new Error('Arquivo de sincronização inválido no Drive');
+    if (!data || data.format !== 'cadernos-sync') throw new Error(t('bg_sync_invalido'));
     return data;
   }
 
@@ -149,7 +149,7 @@ var CadDrive = (() => {
       if (!init.ok) throw await apiError(init);
     }
     const location = init.headers.get('Location');
-    if (!location) throw new Error('Resposta inesperada do Google Drive');
+    if (!location) throw new Error(t('bg_resposta_inesperada'));
     const res = await api(location, { method: 'PUT', headers: { 'Content-Type': mime }, body: blob });
     if (!res.ok) throw await apiError(res);
     return (await res.json()).id;
@@ -170,14 +170,14 @@ var CadDrive = (() => {
     m = m || {};
     const out = {};
     for (const k of META_KEYS) if (m[k] !== undefined) out[k] = m[k];
-    out.name = String(m.name || 'Sem título').slice(0, 60);
+    out.name = String(m.name || t('bg_sem_titulo')).slice(0, 60);
     if (!/^#[0-9a-f]{3,8}$/i.test(out.color || '')) delete out.color;
     return out;
   }
   const sameMeta = (a, b) => JSON.stringify(cleanMeta({ ...a, clipCount: 0 })) === JSON.stringify(cleanMeta({ ...b, clipCount: 0 }));
   function conflictName(name) {
-    const when = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-    return `${String(name || 'Caderno').slice(0, 36)} (conflito ${when})`;
+    const when = new Date().toLocaleString(SalveiI18n.lang, { dateStyle: 'short', timeStyle: 'short' });
+    return t('bg_conflito', String(name || t('bg_caderno')).slice(0, 36), when);
   }
   const clean = html => CadernoSanitize.cleanDoc(String(html || ''));
 

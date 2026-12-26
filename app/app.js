@@ -34,13 +34,13 @@ function show(id) {
 }
 let toastTimer = null;
 function toast(msg, ms = 2800) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.hidden = false;
+  const box = $('#toast');
+  box.textContent = msg;
+  box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  toastTimer = setTimeout(() => { box.hidden = true; }, ms);
 }
-const fmtTime = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const fmtTime = ts => new Date(ts).toLocaleTimeString(SalveiI18n.lang, { hour: '2-digit', minute: '2-digit' });
 
 function textOf(rec) {
   const key = rec.ver + ':' + (rec.html || '').length;
@@ -109,7 +109,7 @@ function renderList() {
   ul.textContent = '';
   let shown = 0;
   for (const rec of list) {
-    const name = rec.meta.name || 'Sem título';
+    const name = rec.meta.name || t('bg_sem_titulo');
     const text = textOf(rec);
     let sub;
     if (q) {
@@ -119,19 +119,19 @@ function renderList() {
         const s = Math.max(0, i - 40);
         sub = (s ? '…' : '') + esc(text.slice(s, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length, i + q.length + 120));
       } else sub = esc(text.slice(0, 160));
-    } else sub = esc(text.slice(0, 160)) || '<i>vazio</i>';
+    } else sub = esc(text.slice(0, 160)) || '<i>' + esc(t('app_vazio')) + '</i>';
     shown++;
     const li = document.createElement('li');
     const b = document.createElement('button');
     b.innerHTML = `<span class="dot" style="background:${esc(rec.meta.color || COLORS[0])}"></span><span class="txt">` +
-      `<span class="nm"><span>${esc(name)}</span>${rec.dirty ? '<em class="pending">• não enviado</em>' : ''}</span><span class="sub">${sub}</span></span>`;
+      `<span class="nm"><span>${esc(name)}</span>${rec.dirty ? '<em class="pending">• ' + esc(t('app_nao_enviado')) + '</em>' : ''}</span><span class="sub">${sub}</span></span>`;
     b.addEventListener('click', () => openNotebook(rec.id));
     li.append(b);
     ul.append(li);
   }
   const empty = $('#emptyList');
   empty.hidden = shown > 0;
-  empty.textContent = list.length ? 'Nada encontrado.' : 'Nenhum caderno ainda. Toque em + para criar um, ou salve trechos pela extensão no computador.';
+  empty.textContent = list.length ? t('app_nada_encontrado') : t('app_nenhum_caderno');
   updateStatus();
 }
 $('#search').addEventListener('input', renderList);
@@ -142,16 +142,16 @@ async function updateStatus() {
   const btn = $('#syncBtn');
   btn.classList.toggle('busy', CadDrive.isRunning());
   btn.classList.toggle('err', !!syncError);
-  let t = '';
-  if (!navigator.onLine) t = 'Sem internet: mostrando o que está salvo no celular';
-  else if (syncError) t = 'Não foi possível sincronizar: ' + syncError;
-  else if (CadDrive.isRunning()) t = 'Sincronizando…';
+  let msg = '';
+  if (!navigator.onLine) msg = t('app_sem_internet_offline');
+  else if (syncError) msg = t('app_erro_sincronizar', syncError);
+  else if (CadDrive.isRunning()) msg = t('js_sincronizando');
   else {
     const last = await CadStore.getKv('lastSync');
-    if (last) t = 'Sincronizado às ' + fmtTime(last);
+    if (last) msg = t('js_sincronizado_as', fmtTime(last));
   }
-  if (pending) t += (t ? ' · ' : '') + `${pending} caderno${pending > 1 ? 's' : ''} com alterações para enviar`;
-  el.textContent = t;
+  if (pending) msg += (msg ? ' · ' : '') + tn('app_pendentes', pending);
+  el.textContent = msg;
   $('#authBar').hidden = !(CadDrive.everSignedIn() && !CadDrive.hasToken() && navigator.onLine);
 }
 
@@ -163,7 +163,7 @@ function readHtml(html) {
 function renderDoc() {
   const doc = $('#doc');
   const rec = current;
-  $('#nbTitle').textContent = rec.meta.name || 'Sem título';
+  $('#nbTitle').textContent = rec.meta.name || t('bg_sem_titulo');
   $('#nbDot').style.background = rec.meta.color || COLORS[0];
   doc.style.setProperty('--nb', rec.meta.color || COLORS[0]);
   if (editing) {
@@ -171,13 +171,13 @@ function renderDoc() {
     doc.contentEditable = 'true';
   } else {
     const empty = !textOf(rec) && !/<img/i.test(rec.html || '');
-    doc.innerHTML = empty ? '<p class="doc-empty">Caderno vazio. Toque em Editar para escrever.</p>' : readHtml(rec.html);
+    doc.innerHTML = empty ? '<p class="doc-empty">' + esc(t('app_caderno_vazio')) + '</p>' : readHtml(rec.html);
     doc.contentEditable = 'false';
     doc.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
   }
   doc.classList.toggle('editing', editing);
-  $('#editBtn').querySelector('.lbl').textContent = editing ? 'Concluir' : 'Editar';
-  $('#editBtn').title = editing ? 'Concluir' : 'Editar';
+  $('#editBtn').querySelector('.lbl').textContent = editing ? t('app_concluir') : t('app_editar');
+  $('#editBtn').title = editing ? t('app_concluir') : t('app_editar');
   $('#editBtn').classList.toggle('on', editing);
   $('#editbar').hidden = !editing;
   document.body.classList.toggle('editing', editing);
@@ -255,7 +255,7 @@ async function saveNow() {
     const now = Date.now();
     await CadStore.put({ ...stored, id: CadDrive.uid(), meta: { ...stored.meta, name: CadDrive.conflictName(stored.meta.name), createdAt: now },
       fileId: null, rev: null, dirty: true, ver: 1, editedAt: now });
-    toast('O caderno mudou em outro aparelho: a outra versão ficou salva como cópia.');
+    toast(t('app_conflito'));
   }
   const rec = stored || current;
   rec.html = html;
@@ -283,7 +283,7 @@ function placeCaretEnd(el) {
 }
 function toggleNote() {
   const sel = inDoc();
-  if (!sel) return toast('Toque no texto primeiro.');
+  if (!sel) return toast(t('app_toque_texto'));
   const doc = $('#doc');
   const node = sel.anchorNode;
   const el = node.nodeType === 1 ? node : node.parentElement;
@@ -312,7 +312,7 @@ $('#editbar').addEventListener('click', e => {
   const b = e.target.closest('button[data-cmd]');
   if (!b) return;
   const cmd = b.dataset.cmd;
-  if (cmd !== 'undo' && !inDoc()) { toast('Toque no texto primeiro.'); return; }
+  if (cmd !== 'undo' && !inDoc()) { toast(t('app_toque_texto')); return; }
   if (cmd === 'undo') document.execCommand('undo');
   else if (cmd === 'hilite') {
     let v = '';
@@ -366,7 +366,7 @@ async function refreshPlano() {
 function podeCriar() {
   const p = getPlano();
   if (!p.cobranca || p.ilimitado || list.length < p.limite) return true;
-  toast(`Você está usando os ${p.limite} cadernos da versão grátis. Se já desbloqueou os ilimitados, entre com a mesma conta Google.`, 6000);
+  toast(t('app_limite', p.limite), 6000);
   return false;
 }
 
@@ -381,7 +381,7 @@ async function createNotebook(name) {
 }
 $('#newBtn').addEventListener('click', async () => {
   if (!podeCriar()) return;
-  const name = await ask('Novo caderno', '');
+  const name = await ask(t('nb_novo_caderno'), '');
   if (!name) return;
   const rec = await createNotebook(name);
   await openNotebook(rec.id, { edit: true });
@@ -404,12 +404,12 @@ async function changeMeta(patch) {
 }
 
 $('#nbMenuBtn').addEventListener('click', () => openSheet(s => {
-  sheetItem(s, 'Renomear', '', async () => {
-    const name = await ask('Renomear caderno', current.meta.name);
+  sheetItem(s, t('app_renomear'), '', async () => {
+    const name = await ask(t('app_renomear_caderno'), current.meta.name);
     if (name) changeMeta({ name: name.slice(0, 60) });
   });
-  sheetItem(s, 'Mudar a cor', '', () => openSheet(c => {
-    sheetTitle(c, 'Cor do caderno');
+  sheetItem(s, t('app_mudar_cor'), '', () => openSheet(c => {
+    sheetTitle(c, t('app_cor_caderno'));
     const row = document.createElement('div');
     row.className = 'colors';
     for (const col of COLORS) {
@@ -421,8 +421,8 @@ $('#nbMenuBtn').addEventListener('click', () => openSheet(s => {
     }
     c.append(row);
   }));
-  sheetItem(s, 'Excluir caderno', 'Some também nos computadores', async () => {
-    if (!confirm(`Excluir o caderno “${current.meta.name}”? Ele some também nos outros aparelhos.`)) return;
+  sheetItem(s, t('nb_excluir_caderno'), t('app_some_computadores'), async () => {
+    if (!confirm(t('app_confirmar_excluir', current.meta.name))) return;
     await saveNow();
     const rec = await CadStore.get(current.id);
     editing = false;
@@ -430,36 +430,36 @@ $('#nbMenuBtn').addEventListener('click', () => openSheet(s => {
     else { rec.removed = true; rec.dirty = true; await CadStore.put(rec); }
     current = null;
     if (history.state && history.state.nb) history.back(); else closeNotebook();
-    toast('Caderno excluído.');
+    toast(t('app_caderno_excluido'));
     scheduleSync(800);
   }, true);
 }));
 
 $('#fontBtn').addEventListener('click', () => openSheet(s => {
-  sheetTitle(s, 'Tamanho da letra');
+  sheetTitle(s, t('app_tamanho_letra'));
   sheetSeg(s, [['A−', -2], ['A', 0], ['A+', 2]], null, d => { prefs.fs = d ? Math.min(28, Math.max(14, prefs.fs + d)) : 18; savePrefs(); });
-  sheetTitle(s, 'Letra');
-  sheetSeg(s, [['Com serifa', 'serif'], ['Sem serifa', 'sans']], prefs.font, v => { prefs.font = v; savePrefs(); });
-  sheetTitle(s, 'Tema');
-  sheetSeg(s, [['Automático', 'auto'], ['Claro', 'light'], ['Escuro', 'dark']], prefs.theme, v => { prefs.theme = v; savePrefs(); });
+  sheetTitle(s, t('app_letra'));
+  sheetSeg(s, [[t('app_com_serifa'), 'serif'], [t('app_sem_serifa'), 'sans']], prefs.font, v => { prefs.font = v; savePrefs(); });
+  sheetTitle(s, t('app_tema'));
+  sheetSeg(s, [[t('app_automatico'), 'auto'], [t('app_claro'), 'light'], [t('app_escuro'), 'dark']], prefs.theme, v => { prefs.theme = v; savePrefs(); });
 }));
 
 $('#menuBtn').addEventListener('click', () => openSheet(s => {
-  sheetItem(s, 'Sincronizar agora', '', () => syncNow());
-  if (installPrompt) sheetItem(s, 'Instalar na tela inicial', 'Abre como um app, sem a barra do navegador', async () => { installPrompt.prompt(); installPrompt = null; });
+  sheetItem(s, t('nb_sincronizar_agora'), '', () => syncNow());
+  if (installPrompt) sheetItem(s, t('app_instalar'), t('app_instalar_dica'), async () => { installPrompt.prompt(); installPrompt = null; });
   else if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) {
-    sheetItem(s, 'Instalar na tela inicial', 'No Safari: Compartilhar › Adicionar à Tela de Início', () => {});
+    sheetItem(s, t('app_instalar'), t('app_instalar_safari'), () => {});
   }
-  sheetItem(s, 'Letra e tema', '', () => $('#fontBtn').click());
-  sheetItem(s, 'Política de privacidade', '', () => { location.href = '../privacidade.html'; });
-  sheetItem(s, 'Sair da conta', CadDrive.email() || '', signOut, true);
+  sheetItem(s, t('app_letra_tema'), '', () => $('#fontBtn').click());
+  sheetItem(s, t('app_privacidade'), '', () => { location.href = '../privacidade.html'; });
+  sheetItem(s, t('app_sair_conta'), CadDrive.email() || '', signOut, true);
 }));
 
 async function signOut() {
   const pending = (await CadStore.all()).filter(r => r.dirty).length;
   const msg = pending
-    ? `Há ${pending} caderno(s) com alterações que ainda não foram para o Drive e serão perdidas. Sair mesmo assim?`
-    : 'Sair da conta? Os cadernos saem deste aparelho, mas continuam no seu Drive e nos computadores.';
+    ? t('app_sair_pendentes', pending)
+    : t('app_sair_confirmar');
   if (!confirm(msg)) return;
   await CadStore.clear();
   CadDrive.signOut();
@@ -475,8 +475,8 @@ function scheduleSync(ms) {
 
 async function syncNow({ quiet } = {}) {
   clearTimeout(syncTimer);
-  if (!CadDrive.hasToken()) { updateStatus(); if (!quiet && navigator.onLine) toast('Entre com o Google para sincronizar.'); return; }
-  if (!navigator.onLine) { updateStatus(); if (!quiet) toast('Sem internet agora.'); return; }
+  if (!CadDrive.hasToken()) { updateStatus(); if (!quiet && navigator.onLine) toast(t('app_entre_sincronizar')); return; }
+  if (!navigator.onLine) { updateStatus(); if (!quiet) toast(t('app_sem_internet')); return; }
   await saveNow();
   const p = CadDrive.sync();
   updateStatus();
@@ -487,7 +487,7 @@ async function syncNow({ quiet } = {}) {
     await afterSync(changed);
   } catch (e) {
     syncError = e.needsAuth ? '' : (e.message || String(e));
-    if (!quiet && syncError) toast('Não foi possível sincronizar.');
+    if (!quiet && syncError) toast(t('app_erro_sincronizar_curto'));
   }
   if (!current) await loadList(); else { list = (await CadStore.all()).filter(r => !r.removed); updateStatus(); }
 }
@@ -502,7 +502,7 @@ async function afterSync(changed) {
   }
   const fresh = await CadStore.get(current.id);
   if (!fresh || fresh.removed) {
-    toast('Este caderno foi excluído em outro aparelho.');
+    toast(t('app_excluido_outro'));
     editing = false;
     current = null;
     if (history.state && history.state.nb) history.back(); else closeNotebook();
@@ -568,7 +568,7 @@ async function processShare() {
   }
   const o = document.createElement('option');
   o.value = '__new';
-  o.textContent = '+ Novo caderno…';
+  o.textContent = t('js_mais_novo_caderno');
   sel.append(o);
   if (list.some(r => r.id === last)) sel.value = last;
   const d = $('#shareDlg');
@@ -581,11 +581,11 @@ $('#shareSave').addEventListener('click', async () => {
   const d = $('#shareDlg');
   const quote = $('#shareQuote').value.trim();
   const note = $('#shareNote').value.trim();
-  if (!quote && !note) { toast('Escreva um trecho ou um comentário.'); return; }
+  if (!quote && !note) { toast(t('app_escreva_trecho')); return; }
   let id = $('#shareNb').value;
   if (id === '__new') {
     if (!podeCriar()) return;
-    const name = await ask('Novo caderno', '');
+    const name = await ask(t('nb_novo_caderno'), '');
     if (!name) return;
     id = (await createNotebook(name)).id;
   }
@@ -603,7 +603,7 @@ $('#shareSave').addEventListener('click', async () => {
   await loadList();
   await openNotebook(id);
   window.scrollTo(0, document.body.scrollHeight);
-  toast('✓ Salvo em ' + rec.meta.name);
+  toast(t('note_salvo_em', rec.meta.name));
   scheduleSync(500);
 });
 
@@ -620,13 +620,13 @@ function showSetup() {
 }
 $('#clientOk').addEventListener('click', () => {
   const v = $('#clientInput').value.trim();
-  if (!/\.apps\.googleusercontent\.com$/.test(v)) { toast('O ID termina com .apps.googleusercontent.com'); return; }
+  if (!/\.apps\.googleusercontent\.com$/.test(v)) { toast(t('app_id_termina')); return; }
   CadDrive.setClientId(v);
   showLogin();
 });
 $('#changeClient').addEventListener('click', showSetup);
 $('#loginBtn').addEventListener('click', () => {
-  if (!navigator.onLine) { $('#loginErr').textContent = 'Sem internet agora.'; return; }
+  if (!navigator.onLine) { $('#loginErr').textContent = t('app_sem_internet'); return; }
   CadDrive.signIn({ returnTo: {} });
 });
 

@@ -2,12 +2,15 @@
 // Usado pela página dos cadernos e pelo service worker (sem DOM: só strings).
 var CadernoRender = (() => {
   const esc = s => CadernoSanitize.escapeHtml(s == null ? '' : s);
+  // textos traduzidos (extensão e app têm um t() com as mesmas chaves); sem ele, português
+  const tx = (key, pt, ...subs) => (typeof t === 'function' ? t(key, ...subs) : pt.replace(/\$(\d)/g, (_, n) => subs[n - 1]));
+  const lang = () => (typeof SalveiI18n !== 'undefined' ? SalveiI18n.lang : 'pt-BR');
 
   function sourceLine(c) {
     const href = CadernoSanitize.safeUrl(c.url || '', null, false);
     let label = c.title || '';
     if (!label && href) { try { label = new URL(href).hostname; } catch (_) {} }
-    const when = new Date(c.ts || Date.now()).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const when = new Date(c.ts || Date.now()).toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' });
     if (href) return `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label || href)}</a> · ${esc(when)}`;
     return label ? `${esc(label)} · ${esc(when)}` : esc(when);
   }
@@ -36,7 +39,7 @@ var CadernoRender = (() => {
     let n = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
     n = n.replace(/^\.+/, '').replace(/[. ]+$/, '');
     if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n = '_' + n;
-    return (n || 'Caderno').slice(0, 80);
+    return (n || tx('bg_caderno', 'Caderno')).slice(0, 80);
   }
 
   // Nomes de arquivo únicos, mesmo com cadernos de nomes iguais.
@@ -77,7 +80,7 @@ var CadernoRender = (() => {
   // Arquivo HTML independente: abre em qualquer navegador, com as imagens embutidas.
   function exportDocument(nb, html) {
     const color = /^#[0-9a-f]{3,8}$/i.test(nb.color || '') ? nb.color : '#e8590c';
-    const when = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const when = new Date().toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' });
     const body = String(html || '').replace(/\scontenteditable="[^"]*"/g, '');
     const landscape = nb.orientation === 'landscape';
     const lh = Number(nb.lineHeight) || 1.5;
@@ -85,14 +88,14 @@ var CadernoRender = (() => {
     const layout = `main{max-width:${landscape ? 1160 : 820}px;line-height:${lh}}main p,main ul,main ol{margin:0 0 ${ps}em}` +
       `@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:18mm 16mm}`;
     return `<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8">
+<html lang="${lang()}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: http: https:; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="cadernos" content="${esc(JSON.stringify({ format: 'cadernos-caderno', version: 1, name: nb.name, color, orientation: landscape ? 'landscape' : 'portrait', lineHeight: lh, paraSpacing: ps, pageView: nb.pageView === 'paged' ? 'paged' : 'continuous' }))}">
 <title>${esc(nb.name)}</title>
 <style>:root{--nb:${color}}${EXPORT_CSS}${layout}</style></head>
-<body><main><header><h1>${esc(nb.name)}</h1><p>Caderno exportado pelo Salvei · atualizado em ${esc(when)}.
-Para abrir na extensão: Salvar, Drive e backup › Importar backup ou caderno.</p></header>
+<body><main><header><h1>${esc(nb.name)}</h1><p>${esc(tx('rd_exportado', 'Caderno exportado pelo Salvei · atualizado em $1.', when))}
+${esc(tx('rd_como_abrir', 'Para abrir na extensão: Salvar, Drive e backup › Importar backup ou caderno.'))}</p></header>
 <div class="cadernos-conteudo">
 ${body}
 </div>
@@ -119,24 +122,24 @@ ${body}
     @media print{.cad-nb{break-before:page}.cad-nb:first-of-type{break-before:auto}.cad-nb.land{page:land}}
   `;
   function sectionsMarkup(items) {
-    const when = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const when = new Date().toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' });
     return items.map(({ nb, html }) => {
       const m = metaOf(nb);
       const body = String(html || '').replace(/\scontenteditable="[^"]*"/g, '');
       return `<main class="cad-nb${m.orientation === 'landscape' ? ' land' : ''}" style="--nb:${m.color};--lh:${m.lineHeight};--ps:${m.paraSpacing}em" data-cadernos="${esc(JSON.stringify(m))}">` +
-        `<header><h1>${esc(nb.name)}</h1><p>Atualizado em ${esc(when)}</p></header>\n<div class="cadernos-conteudo">\n${body}\n</div></main>`;
+        `<header><h1>${esc(nb.name)}</h1><p>${esc(tx('rd_atualizado', 'Atualizado em $1', when))}</p></header>\n<div class="cadernos-conteudo">\n${body}\n</div></main>`;
     }).join('\n');
   }
   function exportMany(items, title) {
     return `<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8">
+<html lang="${lang()}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: http: https:; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="cadernos" content="${esc(JSON.stringify({ format: 'cadernos-varios', version: 1, count: items.length }))}">
-<title>${esc(title || 'Cadernos')}</title>
+<title>${esc(title || tx('pr_cadernos', 'Cadernos'))}</title>
 <style>${EXPORT_CSS}${MANY_CSS}</style></head>
 <body>
-<!-- ${items.length} cadernos exportados pelo Salvei. Para abrir na extensão: Salvar, Drive e backup › Importar backup ou caderno. -->
+<!-- ${items.length} notebooks exported by Salvei. -->
 ${sectionsMarkup(items)}
 </body></html>`;
   }

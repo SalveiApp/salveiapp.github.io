@@ -105,3 +105,10 @@ footer .wm { font-size: 20px; margin-right: auto; }
   .story { padding: 30px 26px; }
   .hero .phone { width: 34%; right: 0; }
 }
+/* seletor de idioma */
+.top nav.langs{display:flex;gap:2px;margin-left:0;margin-right:4px;font:600 13px Inter,system-ui,sans-serif}
+.langs a{padding:5px 7px;border-radius:7px;color:#5b6370;text-decoration:none}
+.langs a:hover{background:#f1efe9;color:#1f2328}
+.langs a[aria-current]{color:#e8590c;background:#fff0e6}
+@media (max-width:860px){.top nav.langs{display:flex;margin-left:auto}.langs a{padding:4px 5px}}
+@media (max-width:560px){.top .btn.small{display:none}}
